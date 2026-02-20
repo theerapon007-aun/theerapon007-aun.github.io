@@ -1,0 +1,886 @@
+<!doctype html>
+<html lang="th" class="h-full">
+ <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ระบบลงทะเบียนหนังสือราชการ โรงเรียนบ้านนาสีนวล</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&amp;display=swap" rel="stylesheet">
+  <script src="/_sdk/element_sdk.js"></script>
+  <style>
+    * { font-family: 'Sarabun', sans-serif; }
+    .tab-active { background: linear-gradient(135deg, #059669 0%, #10b981 100%); color: white; }
+    .tab-inactive { background: #f0fdf4; color: #065f46; }
+    .btn-primary { background: linear-gradient(135deg, #059669 0%, #10b981 100%); }
+    .btn-primary:hover { background: linear-gradient(135deg, #047857 0%, #059669 100%); }
+    .card-shadow { box-shadow: 0 4px 20px rgba(5, 150, 105, 0.15); }
+    .gold-accent { color: #d97706; }
+    .loading-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(255,255,255,0.9);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      z-index: 9999;
+    }
+    .spinner {
+      width: 50px;
+      height: 50px;
+      border: 4px solid #e5e7eb;
+      border-top-color: #10b981;
+      border-radius: 50%;
+      animation: spin 1s linear infinite;
+    }
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+    .toast {
+      position: fixed;
+      top: 20px;
+      right: 20px;
+      padding: 16px 24px;
+      border-radius: 12px;
+      color: white;
+      font-weight: 500;
+      z-index: 10000;
+      animation: slideIn 0.3s ease;
+    }
+    .toast-success { background: linear-gradient(135deg, #059669 0%, #10b981 100%); }
+    .toast-error { background: linear-gradient(135deg, #dc2626 0%, #ef4444 100%); }
+    @keyframes slideIn {
+      from { transform: translateX(100%); opacity: 0; }
+      to { transform: translateX(0); opacity: 1; }
+    }
+    .data-table { border-collapse: separate; border-spacing: 0; }
+    .data-table th { background: linear-gradient(135deg, #059669 0%, #10b981 100%); color: white; }
+    .data-table tr:nth-child(even) { background: #f0fdf4; }
+    .data-table tr:hover { background: #dcfce7; }
+  </style>
+  <style>body { box-sizing: border-box; }</style>
+  <script src="/_sdk/data_sdk.js" type="text/javascript"></script>
+ </head>
+ <body class="h-full bg-gradient-to-br from-green-50 via-white to-amber-50">
+  <div id="loading-overlay" class="loading-overlay" style="display: none;">
+   <div class="text-center">
+    <div class="spinner mx-auto mb-4"></div>
+    <p class="text-green-700 font-medium">กำลังบันทึกข้อมูล...</p>
+   </div>
+  </div>
+  <div class="h-full overflow-auto">
+   <div class="min-h-full p-4 md:p-6 lg:p-8"><!-- Header -->
+    <header class="text-center mb-6">
+     <div class="inline-flex items-center gap-3 mb-2">
+      <div class="w-16 h-16 bg-gradient-to-br from-green-500 to-emerald-600 rounded-full flex items-center justify-center shadow-lg">
+       <svg class="w-10 h-10 text-white" fill="none" stroke="currentColor" viewbox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+       </svg>
+      </div>
+     </div>
+     <h1 id="school-title" class="text-2xl md:text-3xl font-bold text-green-800">ระบบลงทะเบียนหนังสือราชการ<br><span class="text-lg font-medium text-green-600">โรงเรียนบ้านนาสีนวล สำนักงานเขตพื้นที่การศึกษาประถมศึกษาชัยภูมิ เขต 1</span></h1>
+    </header><!-- Tabs -->
+    <div class="flex flex-wrap justify-center gap-2 mb-6"><button onclick="switchTab(0)" id="tab-0" class="tab-btn tab-active px-4 py-2 rounded-lg font-medium transition-all text-sm md:text-base">📥 หนังสือรับ</button> <button onclick="switchTab(1)" id="tab-1" class="tab-btn tab-inactive px-4 py-2 rounded-lg font-medium transition-all text-sm md:text-base">📤 หนังสือส่ง</button> <button onclick="switchTab(2)" id="tab-2" class="tab-btn tab-inactive px-4 py-2 rounded-lg font-medium transition-all text-sm md:text-base">📝 บันทึกข้อความ</button> <button onclick="switchTab(3)" id="tab-3" class="tab-btn tab-inactive px-4 py-2 rounded-lg font-medium transition-all text-sm md:text-base">📋 คำสั่ง</button> <button onclick="switchTab(4)" id="tab-4" class="tab-btn tab-inactive px-4 py-2 rounded-lg font-medium transition-all text-sm md:text-base">📊 แดชบอร์ด</button> <button onclick="switchTab(5)" id="tab-5" class="tab-btn tab-inactive px-4 py-2 rounded-lg font-medium transition-all text-sm md:text-base">🔍 ค้นหา</button>
+    </div><!-- Tab Contents -->
+    <div id="tab-content-0" class="tab-content">
+     <div class="max-w-4xl mx-auto bg-white rounded-2xl card-shadow p-6">
+      <h2 class="text-xl font-bold text-green-800 mb-4 flex items-center gap-2"><span class="w-8 h-8 bg-green-100 rounded-full flex items-center justify-center">📥</span> ลงทะเบียนหนังสือรับ</h2>
+      <form id="form-receive" class="space-y-4">
+       <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div><label class="block text-sm font-medium text-gray-700 mb-1">เลขทะเบียนรับ <span class="text-red-500">*</span></label> <input type="text" name="regNumber" required class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500">
+        </div>
+        <div><label class="block text-sm font-medium text-gray-700 mb-1">วันที่รับ <span class="text-red-500">*</span></label> <input type="date" name="receiveDate" required class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500">
+        </div>
+        <div><label class="block text-sm font-medium text-gray-700 mb-1">เลขที่หนังสือ <span class="text-red-500">*</span></label> <input type="text" name="docNumber" required class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500">
+        </div>
+        <div><label class="block text-sm font-medium text-gray-700 mb-1">ลงวันที่ (พ.ศ.) <span class="text-red-500">*</span></label> <input type="date" name="docDate" required class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500">
+        </div>
+        <div><label class="block text-sm font-medium text-gray-700 mb-1">จาก (หน่วยงานต้นทาง) <span class="text-red-500">*</span></label> <input type="text" name="fromOrg" required class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500">
+        </div>
+        <div><label class="block text-sm font-medium text-gray-700 mb-1">ถึง (หน่วยงานปลายทาง) <span class="text-red-500">*</span></label> <input type="text" name="toOrg" required class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500">
+        </div>
+       </div>
+       <div><label class="block text-sm font-medium text-gray-700 mb-1">เรื่อง <span class="text-red-500">*</span></label> <input type="text" name="subject" required class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500">
+       </div>
+       <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div><label class="block text-sm font-medium text-gray-700 mb-1">การปฏิบัติ <span class="text-red-500">*</span></label> <select name="action" required class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500"> <option value="">-- เลือกการปฏิบัติ --</option> <option value="เพื่อทราบ">เพื่อทราบ</option> <option value="เพื่อพิจารณา">เพื่อพิจารณา</option> <option value="เพื่อดำเนินการ">เพื่อดำเนินการ</option> <option value="เพื่ออนุมัติ">เพื่ออนุมัติ</option> <option value="เพื่อเก็บเป็นหลักฐาน">เพื่อเก็บเป็นหลักฐาน</option> </select>
+        </div>
+        <div><label class="block text-sm font-medium text-gray-700 mb-1">อัปโหลดเอกสาร</label> <input type="file" name="file" accept=".pdf,.doc,.docx" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500 file:mr-4 file:py-1 file:px-4 file:rounded-full file:border-0 file:text-sm file:bg-green-100 file:text-green-700">
+        </div>
+       </div>
+       <div><label class="block text-sm font-medium text-gray-700 mb-1">หมายเหตุ</label> <textarea name="note" rows="3" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500"></textarea>
+       </div><button type="submit" class="w-full btn-primary text-white py-3 rounded-lg font-medium hover:shadow-lg transition-all"> 💾 บันทึกข้อมูล </button>
+      </form><!-- Table -->
+      <div class="mt-8">
+       <h3 class="text-lg font-bold text-green-800 mb-4">📋 รายการหนังสือรับล่าสุด</h3>
+       <div class="overflow-x-auto">
+        <table class="data-table w-full text-sm">
+         <thead>
+          <tr>
+           <th class="px-3 py-2 rounded-tl-lg">เลขทะเบียน</th>
+           <th class="px-3 py-2">วันที่รับ</th>
+           <th class="px-3 py-2">เลขที่หนังสือ</th>
+           <th class="px-3 py-2">เรื่อง</th>
+           <th class="px-3 py-2">การปฏิบัติ</th>
+           <th class="px-3 py-2 rounded-tr-lg">ไฟล์</th>
+          </tr>
+         </thead>
+         <tbody id="table-receive"></tbody>
+        </table>
+       </div>
+      </div>
+     </div>
+    </div>
+    <div id="tab-content-1" class="tab-content hidden">
+     <div class="max-w-4xl mx-auto bg-white rounded-2xl card-shadow p-6">
+      <h2 class="text-xl font-bold text-green-800 mb-4 flex items-center gap-2"><span class="w-8 h-8 bg-amber-100 rounded-full flex items-center justify-center">📤</span> ลงทะเบียนหนังสือส่ง</h2>
+      <form id="form-send" class="space-y-4">
+       <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div><label class="block text-sm font-medium text-gray-700 mb-1">เลขทะเบียนส่ง <span class="text-red-500">*</span></label> <input type="text" name="regNumber" required class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500">
+        </div>
+        <div><label class="block text-sm font-medium text-gray-700 mb-1">วันที่ส่ง <span class="text-red-500">*</span></label> <input type="date" name="sendDate" required class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500">
+        </div>
+        <div><label class="block text-sm font-medium text-gray-700 mb-1">เลขที่หนังสือ <span class="text-red-500">*</span></label> <input type="text" name="docNumber" required class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500">
+        </div>
+        <div><label class="block text-sm font-medium text-gray-700 mb-1">ลงวันที่ (พ.ศ.) <span class="text-red-500">*</span></label> <input type="date" name="docDate" required class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500">
+        </div>
+        <div><label class="block text-sm font-medium text-gray-700 mb-1">จาก (หน่วยงานต้นทาง) <span class="text-red-500">*</span></label> <input type="text" name="fromOrg" required class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500">
+        </div>
+        <div><label class="block text-sm font-medium text-gray-700 mb-1">ถึง (หน่วยงานปลายทาง) <span class="text-red-500">*</span></label> <input type="text" name="toOrg" required class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500">
+        </div>
+       </div>
+       <div><label class="block text-sm font-medium text-gray-700 mb-1">เรื่อง <span class="text-red-500">*</span></label> <input type="text" name="subject" required class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500">
+       </div>
+       <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div><label class="block text-sm font-medium text-gray-700 mb-1">การปฏิบัติ <span class="text-red-500">*</span></label> <select name="action" required class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500"> <option value="">-- เลือกการปฏิบัติ --</option> <option value="เพื่อทราบ">เพื่อทราบ</option> <option value="เพื่อพิจารณา">เพื่อพิจารณา</option> <option value="เพื่อดำเนินการ">เพื่อดำเนินการ</option> <option value="เพื่ออนุมัติ">เพื่ออนุมัติ</option> <option value="เพื่อเก็บเป็นหลักฐาน">เพื่อเก็บเป็นหลักฐาน</option> </select>
+        </div>
+        <div><label class="block text-sm font-medium text-gray-700 mb-1">อัปโหลดเอกสาร</label> <input type="file" name="file" accept=".pdf,.doc,.docx" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500 file:mr-4 file:py-1 file:px-4 file:rounded-full file:border-0 file:text-sm file:bg-green-100 file:text-green-700">
+        </div>
+       </div>
+       <div><label class="block text-sm font-medium text-gray-700 mb-1">หมายเหตุ</label> <textarea name="note" rows="3" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500"></textarea>
+       </div><button type="submit" class="w-full btn-primary text-white py-3 rounded-lg font-medium hover:shadow-lg transition-all"> 💾 บันทึกข้อมูล </button>
+      </form>
+      <div class="mt-8">
+       <h3 class="text-lg font-bold text-green-800 mb-4">📋 รายการหนังสือส่งล่าสุด</h3>
+       <div class="overflow-x-auto">
+        <table class="data-table w-full text-sm">
+         <thead>
+          <tr>
+           <th class="px-3 py-2 rounded-tl-lg">เลขทะเบียน</th>
+           <th class="px-3 py-2">วันที่ส่ง</th>
+           <th class="px-3 py-2">เลขที่หนังสือ</th>
+           <th class="px-3 py-2">เรื่อง</th>
+           <th class="px-3 py-2">การปฏิบัติ</th>
+           <th class="px-3 py-2 rounded-tr-lg">ไฟล์</th>
+          </tr>
+         </thead>
+         <tbody id="table-send"></tbody>
+        </table>
+       </div>
+      </div>
+     </div>
+    </div>
+    <div id="tab-content-2" class="tab-content hidden">
+     <div class="max-w-4xl mx-auto bg-white rounded-2xl card-shadow p-6">
+      <h2 class="text-xl font-bold text-green-800 mb-4 flex items-center gap-2"><span class="w-8 h-8 bg-blue-100 rounded-full flex items-center justify-center">📝</span> ลงทะเบียนบันทึกข้อความ</h2>
+      <form id="form-memo" class="space-y-4">
+       <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div><label class="block text-sm font-medium text-gray-700 mb-1">เลขที่บันทึกข้อความ <span class="text-red-500">*</span></label> <input type="text" name="memoNumber" required class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500">
+        </div>
+        <div><label class="block text-sm font-medium text-gray-700 mb-1">วันที่ <span class="text-red-500">*</span></label> <input type="date" name="memoDate" required class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500">
+        </div>
+        <div><label class="block text-sm font-medium text-gray-700 mb-1">เลขที่บันทึก</label> <input type="text" name="memoDocNumber" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500">
+        </div>
+        <div><label class="block text-sm font-medium text-gray-700 mb-1">ลงวันที่ (พ.ศ.)</label> <input type="date" name="memoDocDate" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500">
+        </div>
+        <div><label class="block text-sm font-medium text-gray-700 mb-1">กลุ่มงาน <span class="text-red-500">*</span></label> <input type="text" name="workGroup" required class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500">
+        </div>
+        <div><label class="block text-sm font-medium text-gray-700 mb-1">ผู้ปฏิบัติ <span class="text-red-500">*</span></label> <input type="text" name="operator" required class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500">
+        </div>
+       </div>
+       <div><label class="block text-sm font-medium text-gray-700 mb-1">เรื่อง <span class="text-red-500">*</span></label> <input type="text" name="subject" required class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500">
+       </div>
+       <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div><label class="block text-sm font-medium text-gray-700 mb-1">ผู้บันทึก <span class="text-red-500">*</span></label> <input type="text" name="recorder" required class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500">
+        </div>
+        <div><label class="block text-sm font-medium text-gray-700 mb-1">การปฏิบัติ <span class="text-red-500">*</span></label> <select name="action" required class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500"> <option value="">-- เลือกการปฏิบัติ --</option> <option value="เพื่อทราบ">เพื่อทราบ</option> <option value="เพื่อพิจารณา">เพื่อพิจารณา</option> <option value="เพื่อดำเนินการ">เพื่อดำเนินการ</option> <option value="เพื่ออนุมัติ">เพื่ออนุมัติ</option> <option value="เพื่อเก็บเป็นหลักฐาน">เพื่อเก็บเป็นหลักฐาน</option> </select>
+        </div>
+       </div>
+       <div><label class="block text-sm font-medium text-gray-700 mb-1">อัปโหลดเอกสาร</label> <input type="file" name="file" accept=".pdf,.doc,.docx" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500 file:mr-4 file:py-1 file:px-4 file:rounded-full file:border-0 file:text-sm file:bg-green-100 file:text-green-700">
+       </div>
+       <div><label class="block text-sm font-medium text-gray-700 mb-1">หมายเหตุ</label> <textarea name="note" rows="3" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500"></textarea>
+       </div><button type="submit" class="w-full btn-primary text-white py-3 rounded-lg font-medium hover:shadow-lg transition-all"> 💾 บันทึกข้อมูล </button>
+      </form>
+      <div class="mt-8">
+       <h3 class="text-lg font-bold text-green-800 mb-4">📋 รายการบันทึกข้อความล่าสุด</h3>
+       <div class="overflow-x-auto">
+        <table class="data-table w-full text-sm">
+         <thead>
+          <tr>
+           <th class="px-3 py-2 rounded-tl-lg">เลขที่</th>
+           <th class="px-3 py-2">วันที่</th>
+           <th class="px-3 py-2">เรื่อง</th>
+           <th class="px-3 py-2">กลุ่มงาน</th>
+           <th class="px-3 py-2">การปฏิบัติ</th>
+           <th class="px-3 py-2 rounded-tr-lg">ไฟล์</th>
+          </tr>
+         </thead>
+         <tbody id="table-memo"></tbody>
+        </table>
+       </div>
+      </div>
+     </div>
+    </div>
+    <div id="tab-content-3" class="tab-content hidden">
+     <div class="max-w-4xl mx-auto bg-white rounded-2xl card-shadow p-6">
+      <h2 class="text-xl font-bold text-green-800 mb-4 flex items-center gap-2"><span class="w-8 h-8 bg-purple-100 rounded-full flex items-center justify-center">📋</span> ลงทะเบียนคำสั่ง</h2>
+      <form id="form-order" class="space-y-4">
+       <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div><label class="block text-sm font-medium text-gray-700 mb-1">เลขที่คำสั่ง <span class="text-red-500">*</span></label> <input type="text" name="orderNumber" required class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500">
+        </div>
+        <div><label class="block text-sm font-medium text-gray-700 mb-1">วันที่ <span class="text-red-500">*</span></label> <input type="date" name="orderDate" required class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500">
+        </div>
+        <div><label class="block text-sm font-medium text-gray-700 mb-1">เลขที่คำสั่ง</label> <input type="text" name="orderDocNumber" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500">
+        </div>
+        <div><label class="block text-sm font-medium text-gray-700 mb-1">ลงวันที่ (พ.ศ.)</label> <input type="date" name="orderDocDate" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500">
+        </div>
+        <div><label class="block text-sm font-medium text-gray-700 mb-1">กลุ่มงาน <span class="text-red-500">*</span></label> <input type="text" name="workGroup" required class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500">
+        </div>
+        <div><label class="block text-sm font-medium text-gray-700 mb-1">ผู้บันทึก <span class="text-red-500">*</span></label> <input type="text" name="recorder" required class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500">
+        </div>
+       </div>
+       <div><label class="block text-sm font-medium text-gray-700 mb-1">เรื่อง <span class="text-red-500">*</span></label> <input type="text" name="subject" required class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500">
+       </div>
+       <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div><label class="block text-sm font-medium text-gray-700 mb-1">การปฏิบัติ <span class="text-red-500">*</span></label> <select name="action" required class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500"> <option value="">-- เลือกการปฏิบัติ --</option> <option value="เพื่อทราบ">เพื่อทราบ</option> <option value="เพื่อพิจารณา">เพื่อพิจารณา</option> <option value="เพื่อดำเนินการ">เพื่อดำเนินการ</option> <option value="เพื่ออนุมัติ">เพื่ออนุมัติ</option> <option value="เพื่อเก็บเป็นหลักฐาน">เพื่อเก็บเป็นหลักฐาน</option> </select>
+        </div>
+        <div><label class="block text-sm font-medium text-gray-700 mb-1">อัปโหลดเอกสาร</label> <input type="file" name="file" accept=".pdf,.doc,.docx" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500 file:mr-4 file:py-1 file:px-4 file:rounded-full file:border-0 file:text-sm file:bg-green-100 file:text-green-700">
+        </div>
+       </div>
+       <div><label class="block text-sm font-medium text-gray-700 mb-1">หมายเหตุ</label> <textarea name="note" rows="3" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500"></textarea>
+       </div><button type="submit" class="w-full btn-primary text-white py-3 rounded-lg font-medium hover:shadow-lg transition-all"> 💾 บันทึกข้อมูล </button>
+      </form>
+      <div class="mt-8">
+       <h3 class="text-lg font-bold text-green-800 mb-4">📋 รายการคำสั่งล่าสุด</h3>
+       <div class="overflow-x-auto">
+        <table class="data-table w-full text-sm">
+         <thead>
+          <tr>
+           <th class="px-3 py-2 rounded-tl-lg">เลขที่คำสั่ง</th>
+           <th class="px-3 py-2">วันที่</th>
+           <th class="px-3 py-2">เรื่อง</th>
+           <th class="px-3 py-2">กลุ่มงาน</th>
+           <th class="px-3 py-2">การปฏิบัติ</th>
+           <th class="px-3 py-2 rounded-tr-lg">ไฟล์</th>
+          </tr>
+         </thead>
+         <tbody id="table-order"></tbody>
+        </table>
+       </div>
+      </div>
+     </div>
+    </div>
+    <div id="tab-content-4" class="tab-content hidden">
+     <div class="max-w-6xl mx-auto">
+      <h2 class="text-xl font-bold text-green-800 mb-6 text-center flex items-center justify-center gap-2"><span class="w-8 h-8 bg-gradient-to-br from-green-500 to-emerald-600 rounded-full flex items-center justify-center text-white">📊</span> แดชบอร์ดสถิติ</h2><!-- Stats Cards -->
+      <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
+       <div class="bg-white rounded-xl card-shadow p-4 text-center border-l-4 border-green-500">
+        <div class="text-3xl font-bold text-green-600" id="stat-receive">
+         0
+        </div>
+        <div class="text-sm text-gray-600">
+         หนังสือรับ
+        </div>
+        <div class="mt-2 bg-gray-200 rounded-full h-2">
+         <div id="progress-receive" class="bg-green-500 h-2 rounded-full transition-all" style="width: 0%"></div>
+        </div>
+       </div>
+       <div class="bg-white rounded-xl card-shadow p-4 text-center border-l-4 border-amber-500">
+        <div class="text-3xl font-bold text-amber-600" id="stat-send">
+         0
+        </div>
+        <div class="text-sm text-gray-600">
+         หนังสือส่ง
+        </div>
+        <div class="mt-2 bg-gray-200 rounded-full h-2">
+         <div id="progress-send" class="bg-amber-500 h-2 rounded-full transition-all" style="width: 0%"></div>
+        </div>
+       </div>
+       <div class="bg-white rounded-xl card-shadow p-4 text-center border-l-4 border-blue-500">
+        <div class="text-3xl font-bold text-blue-600" id="stat-memo">
+         0
+        </div>
+        <div class="text-sm text-gray-600">
+         บันทึกข้อความ
+        </div>
+        <div class="mt-2 bg-gray-200 rounded-full h-2">
+         <div id="progress-memo" class="bg-blue-500 h-2 rounded-full transition-all" style="width: 0%"></div>
+        </div>
+       </div>
+       <div class="bg-white rounded-xl card-shadow p-4 text-center border-l-4 border-purple-500">
+        <div class="text-3xl font-bold text-purple-600" id="stat-order">
+         0
+        </div>
+        <div class="text-sm text-gray-600">
+         คำสั่ง
+        </div>
+        <div class="mt-2 bg-gray-200 rounded-full h-2">
+         <div id="progress-order" class="bg-purple-500 h-2 rounded-full transition-all" style="width: 0%"></div>
+        </div>
+       </div>
+      </div><!-- Charts -->
+      
+      <div class="mt-6 bg-white rounded-xl card-shadow p-6">
+       <h3 class="text-lg font-bold text-green-800 mb-4">📊 สัดส่วนเอกสาร</h3>
+       <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <div class="text-center p-4 bg-green-50 rounded-xl">
+         <div class="text-2xl font-bold text-green-600" id="percent-receive">
+          0%
+         </div>
+         <div class="text-sm text-gray-600">
+          หนังสือรับ
+         </div>
+        </div>
+        <div class="text-center p-4 bg-amber-50 rounded-xl">
+         <div class="text-2xl font-bold text-amber-600" id="percent-send">
+          0%
+         </div>
+         <div class="text-sm text-gray-600">
+          หนังสือส่ง
+         </div>
+        </div>
+        <div class="text-center p-4 bg-blue-50 rounded-xl">
+         <div class="text-2xl font-bold text-blue-600" id="percent-memo">
+          0%
+         </div>
+         <div class="text-sm text-gray-600">
+          บันทึกข้อความ
+         </div>
+        </div>
+        <div class="text-center p-4 bg-purple-50 rounded-xl">
+         <div class="text-2xl font-bold text-purple-600" id="percent-order">
+          0%
+         </div>
+         <div class="text-sm text-gray-600">
+          คำสั่ง
+         </div>
+        </div>
+       </div>
+      </div>
+     </div>
+    </div>
+    <div id="tab-content-5" class="tab-content hidden">
+     <div class="max-w-4xl mx-auto bg-white rounded-2xl card-shadow p-6">
+      <h2 class="text-xl font-bold text-green-800 mb-4 flex items-center gap-2"><span class="w-8 h-8 bg-teal-100 rounded-full flex items-center justify-center">🔍</span> ค้นหาเอกสาร</h2>
+      <form id="form-search" class="space-y-4">
+       <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div><label class="block text-sm font-medium text-gray-700 mb-1">ประเภทเอกสาร</label> <select id="searchType" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500"> <option value="all">-- ทุกประเภท --</option> <option value="receive">หนังสือรับ</option> <option value="send">หนังสือส่ง</option> <option value="memo">บันทึกข้อความ</option> <option value="order">คำสั่ง</option> </select>
+        </div>
+        <div><label class="block text-sm font-medium text-gray-700 mb-1">เลขที่เอกสาร / คำค้นหา</label> <input type="text" id="searchKeyword" placeholder="พิมพ์เลขที่หรือเรื่อง..." class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500">
+        </div>
+       </div><button type="submit" class="w-full btn-primary text-white py-3 rounded-lg font-medium hover:shadow-lg transition-all"> 🔍 ค้นหา </button>
+      </form>
+      <div class="mt-8">
+       <h3 class="text-lg font-bold text-green-800 mb-4">📋 ผลการค้นหา</h3>
+       <div class="overflow-x-auto">
+        <table class="data-table w-full text-sm">
+         <thead>
+          <tr>
+           <th class="px-3 py-2 rounded-tl-lg">ประเภท</th>
+           <th class="px-3 py-2">เลขที่</th>
+           <th class="px-3 py-2">วันที่</th>
+           <th class="px-3 py-2">เรื่อง</th>
+           <th class="px-3 py-2">การปฏิบัติ</th>
+           <th class="px-3 py-2 rounded-tr-lg">ไฟล์</th>
+          </tr>
+         </thead>
+         <tbody id="table-search"></tbody>
+        </table>
+       </div>
+       <p id="search-empty" class="text-center text-gray-500 py-8 hidden">ไม่พบข้อมูลที่ค้นหา</p>
+      </div>
+     </div>
+    </div>
+   </div>
+  </div>
+  <script>
+    const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzyJHvFFdwBzQwGEUd7mtJseYz_DMzc_QRMsdsH_G-iNkohuzh7WXRl4tb4puKQN6Vkng/exec';
+    
+    let allData = {
+      receive: [],
+      send: [],
+      memo: [],
+      order: []
+    };
+
+    let barChart, doughnutChart;
+
+    const defaultConfig = {
+      school_name: 'โรงเรียนบ้านนาสีนวล  สำนักงานเขตพื้นที่การศึกษาประถมศึกษาชัยภูมิ เขต 1'
+    };
+
+    // Initialize Element SDK
+    if (window.elementSdk) {
+      window.elementSdk.init({
+        defaultConfig,
+        onConfigChange: async (config) => {
+          const title = document.getElementById('school-title');
+          if (title) {
+            title.innerHTML = `ระบบลงทะเบียนหนังสือราชการ<br><span class="text-lg font-medium text-green-600">${config.school_name || defaultConfig.school_name}</span>`;
+          }
+        },
+        mapToCapabilities: (config) => ({
+          recolorables: [],
+          borderables: [],
+          fontEditable: undefined,
+          fontSizeable: undefined
+        }),
+        mapToEditPanelValues: (config) => new Map([
+          ['school_name', config.school_name || defaultConfig.school_name]
+        ])
+      });
+    }
+
+    // Tab switching
+    function switchTab(index) {
+      document.querySelectorAll('.tab-btn').forEach((btn, i) => {
+        btn.className = `tab-btn ${i === index ? 'tab-active' : 'tab-inactive'} px-4 py-2 rounded-lg font-medium transition-all text-sm md:text-base`;
+      });
+      document.querySelectorAll('.tab-content').forEach((content, i) => {
+        content.classList.toggle('hidden', i !== index);
+      });
+      if (index === 4) {
+        updateDashboard();
+      }
+    }
+
+    // Show/hide loading
+    function showLoading() {
+      document.getElementById('loading-overlay').style.display = 'flex';
+    }
+
+    function hideLoading() {
+      document.getElementById('loading-overlay').style.display = 'none';
+    }
+
+    // Toast notification
+    function showToast(message, type = 'success') {
+      const toast = document.createElement('div');
+      toast.className = `toast toast-${type}`;
+      toast.textContent = message;
+      document.body.appendChild(toast);
+      setTimeout(() => toast.remove(), 3000);
+    }
+
+    // Convert date to Thai format
+    function formatThaiDate(dateStr) {
+      if (!dateStr) return '';
+      const date = new Date(dateStr);
+      const thaiMonths = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+      const day = date.getDate();
+      const month = thaiMonths[date.getMonth()];
+      const year = date.getFullYear() + 543;
+      return `${day} ${month} ${year}`;
+    }
+
+    // Convert date to Buddhist Era for storage
+    function toBuddhistDate(dateStr) {
+      if (!dateStr) return '';
+      const date = new Date(dateStr);
+      const day = String(date.getDate()).padStart(2, '0');
+      const month = String(date.getMonth() + 1).padStart(2, '0');
+      const year = date.getFullYear() + 543;
+      return `${day}/${month}/${year}`;
+    }
+
+    // Convert file to base64
+    function fileToBase64(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const base64 = reader.result.split(',')[1];
+          resolve({
+            data: base64,
+            name: file.name,
+            mimeType: file.type
+          });
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    // Submit data to Apps Script
+    async function submitData(type, formData) {
+      showLoading();
+      try {
+        const params = new URLSearchParams();
+        params.append('action', 'save');
+        params.append('type', type);
+        params.append('data', JSON.stringify(formData));
+        
+        const response = await fetch(APPS_SCRIPT_URL, {
+          method: 'POST',
+          body: params
+        });
+        
+        const result = await response.json();
+        hideLoading();
+        
+        if (result.success) {
+          showToast('บันทึกสำเร็จ ✓');
+          loadData();
+          return true;
+        } else {
+          showToast('เกิดข้อผิดพลาด: ' + result.error, 'error');
+          return false;
+        }
+      } catch (error) {
+        hideLoading();
+        showToast('เกิดข้อผิดพลาดในการเชื่อมต่อ', 'error');
+        console.error(error);
+        return false;
+      }
+    }
+
+    // Load data from Apps Script
+    async function loadData() {
+      try {
+        const response = await fetch(`${APPS_SCRIPT_URL}?action=getData`);
+        const result = await response.json();
+        
+        if (result.success) {
+          allData = result.data;
+          renderTables();
+          updateDashboard();
+        }
+      } catch (error) {
+        console.error('Error loading data:', error);
+      }
+    }
+
+    // Render tables
+    function renderTables() {
+      renderTable('table-receive', allData.receive, 'receive');
+      renderTable('table-send', allData.send, 'send');
+      renderTable('table-memo', allData.memo, 'memo');
+      renderTable('table-order', allData.order, 'order');
+    }
+
+    function renderTable(tableId, data, type) {
+      const tbody = document.getElementById(tableId);
+      if (!tbody) return;
+      
+      if (!data || data.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="6" class="text-center py-4 text-gray-500">ยังไม่มีข้อมูล</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = data.slice(-10).reverse().map(row => {
+        let cols = '';
+        if (type === 'receive') {
+          cols = `
+            <td class="px-3 py-2 border-b">${row.regNumber || ''}</td>
+            <td class="px-3 py-2 border-b">${formatThaiDate(row.receiveDate) || ''}</td>
+            <td class="px-3 py-2 border-b">${row.docNumber || ''}</td>
+            <td class="px-3 py-2 border-b">${row.subject || ''}</td>
+            <td class="px-3 py-2 border-b">${row.action || ''}</td>
+          `;
+        } else if (type === 'send') {
+          cols = `
+            <td class="px-3 py-2 border-b">${row.regNumber || ''}</td>
+            <td class="px-3 py-2 border-b">${formatThaiDate(row.sendDate) || ''}</td>
+            <td class="px-3 py-2 border-b">${row.docNumber || ''}</td>
+            <td class="px-3 py-2 border-b">${row.subject || ''}</td>
+            <td class="px-3 py-2 border-b">${row.action || ''}</td>
+          `;
+        } else if (type === 'memo') {
+          cols = `
+            <td class="px-3 py-2 border-b">${row.memoNumber || ''}</td>
+            <td class="px-3 py-2 border-b">${formatThaiDate(row.memoDate) || ''}</td>
+            <td class="px-3 py-2 border-b">${row.subject || ''}</td>
+            <td class="px-3 py-2 border-b">${row.workGroup || ''}</td>
+            <td class="px-3 py-2 border-b">${row.action || ''}</td>
+          `;
+        } else if (type === 'order') {
+          cols = `
+            <td class="px-3 py-2 border-b">${row.orderNumber || ''}</td>
+            <td class="px-3 py-2 border-b">${formatThaiDate(row.orderDate) || ''}</td>
+            <td class="px-3 py-2 border-b">${row.subject || ''}</td>
+            <td class="px-3 py-2 border-b">${row.workGroup || ''}</td>
+            <td class="px-3 py-2 border-b">${row.action || ''}</td>
+          `;
+        }
+        
+        const fileLink = row.fileUrl ? 
+          `<a href="${row.fileUrl}" target="_blank" rel="noopener noreferrer" class="text-green-600 hover:text-green-800">📥 ดาวน์โหลด</a>` : 
+          '<span class="text-gray-400">-</span>';
+        
+        return `<tr>${cols}<td class="px-3 py-2 border-b">${fileLink}</td></tr>`;
+      }).join('');
+    }
+
+    // Update dashboard
+    function updateDashboard() {
+      const counts = {
+        receive: allData.receive?.length || 0,
+        send: allData.send?.length || 0,
+        memo: allData.memo?.length || 0,
+        order: allData.order?.length || 0
+      };
+      
+      const total = counts.receive + counts.send + counts.memo + counts.order;
+      
+      document.getElementById('stat-receive').textContent = counts.receive;
+      document.getElementById('stat-send').textContent = counts.send;
+      document.getElementById('stat-memo').textContent = counts.memo;
+      document.getElementById('stat-order').textContent = counts.order;
+      
+      const maxCount = Math.max(...Object.values(counts), 1);
+      document.getElementById('progress-receive').style.width = `${(counts.receive / maxCount) * 100}%`;
+      document.getElementById('progress-send').style.width = `${(counts.send / maxCount) * 100}%`;
+      document.getElementById('progress-memo').style.width = `${(counts.memo / maxCount) * 100}%`;
+      document.getElementById('progress-order').style.width = `${(counts.order / maxCount) * 100}%`;
+      
+      const percentReceive = total > 0 ? ((counts.receive / total) * 100).toFixed(1) : 0;
+      const percentSend = total > 0 ? ((counts.send / total) * 100).toFixed(1) : 0;
+      const percentMemo = total > 0 ? ((counts.memo / total) * 100).toFixed(1) : 0;
+      const percentOrder = total > 0 ? ((counts.order / total) * 100).toFixed(1) : 0;
+      
+      document.getElementById('percent-receive').textContent = `${percentReceive}%`;
+      document.getElementById('percent-send').textContent = `${percentSend}%`;
+      document.getElementById('percent-memo').textContent = `${percentMemo}%`;
+      document.getElementById('percent-order').textContent = `${percentOrder}%`;
+      
+      // Update charts
+      updateCharts(counts);
+    }
+
+    function updateCharts(counts) {
+      const ctx1 = document.getElementById('barChart');
+      const ctx2 = document.getElementById('doughnutChart');
+      
+      if (!ctx1 || !ctx2) return;
+      
+      const labels = ['หนังสือรับ', 'หนังสือส่ง', 'บันทึกข้อความ', 'คำสั่ง'];
+      const data = [counts.receive, counts.send, counts.memo, counts.order];
+      const colors = ['#10b981', '#f59e0b', '#3b82f6', '#8b5cf6'];
+      
+      if (barChart) barChart.destroy();
+      if (doughnutChart) doughnutChart.destroy();
+      
+      barChart = new Chart(ctx1, {
+        type: 'bar',
+        data: {
+          labels: labels,
+          datasets: [{
+            label: 'จำนวนเอกสาร',
+            data: data,
+            backgroundColor: colors,
+            borderRadius: 8,
+            borderWidth: 0
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false }
+          },
+          scales: {
+            y: { beginAtZero: true, grid: { color: '#e5e7eb' } },
+            x: { grid: { display: false } }
+          }
+        }
+      });
+      
+      doughnutChart = new Chart(ctx2, {
+        type: 'doughnut',
+        data: {
+          labels: labels,
+          datasets: [{
+            data: data,
+            backgroundColor: colors,
+            borderWidth: 0,
+            hoverOffset: 10
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: {
+              position: 'bottom',
+              labels: { padding: 20, usePointStyle: true }
+            }
+          },
+          cutout: '60%'
+        }
+      });
+    }
+
+    // Form handlers
+    document.getElementById('form-receive').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const form = e.target;
+      const formData = {
+        regNumber: form.regNumber.value,
+        receiveDate: form.receiveDate.value,
+        docNumber: form.docNumber.value,
+        docDate: toBuddhistDate(form.docDate.value),
+        fromOrg: form.fromOrg.value,
+        toOrg: form.toOrg.value,
+        subject: form.subject.value,
+        action: form.action.value,
+        note: form.note.value
+      };
+      
+      if (form.file.files[0]) {
+        const fileData = await fileToBase64(form.file.files[0]);
+        formData.file = fileData;
+      }
+      
+      const success = await submitData('receive', formData);
+      if (success) form.reset();
+    });
+
+    document.getElementById('form-send').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const form = e.target;
+      const formData = {
+        regNumber: form.regNumber.value,
+        sendDate: form.sendDate.value,
+        docNumber: form.docNumber.value,
+        docDate: toBuddhistDate(form.docDate.value),
+        fromOrg: form.fromOrg.value,
+        toOrg: form.toOrg.value,
+        subject: form.subject.value,
+        action: form.action.value,
+        note: form.note.value
+      };
+      
+      if (form.file.files[0]) {
+        const fileData = await fileToBase64(form.file.files[0]);
+        formData.file = fileData;
+      }
+      
+      const success = await submitData('send', formData);
+      if (success) form.reset();
+    });
+
+    document.getElementById('form-memo').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const form = e.target;
+      const formData = {
+        memoNumber: form.memoNumber.value,
+        memoDate: form.memoDate.value,
+        memoDocNumber: form.memoDocNumber.value,
+        memoDocDate: toBuddhistDate(form.memoDocDate.value),
+        workGroup: form.workGroup.value,
+        operator: form.operator.value,
+        subject: form.subject.value,
+        recorder: form.recorder.value,
+        action: form.action.value,
+        note: form.note.value
+      };
+      
+      if (form.file.files[0]) {
+        const fileData = await fileToBase64(form.file.files[0]);
+        formData.file = fileData;
+      }
+      
+      const success = await submitData('memo', formData);
+      if (success) form.reset();
+    });
+
+    document.getElementById('form-order').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const form = e.target;
+      const formData = {
+        orderNumber: form.orderNumber.value,
+        orderDate: form.orderDate.value,
+        orderDocNumber: form.orderDocNumber.value,
+        orderDocDate: toBuddhistDate(form.orderDocDate.value),
+        workGroup: form.workGroup.value,
+        subject: form.subject.value,
+        recorder: form.recorder.value,
+        action: form.action.value,
+        note: form.note.value
+      };
+      
+      if (form.file.files[0]) {
+        const fileData = await fileToBase64(form.file.files[0]);
+        formData.file = fileData;
+      }
+      
+      const success = await submitData('order', formData);
+      if (success) form.reset();
+    });
+
+    // Search handler
+    document.getElementById('form-search').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const type = document.getElementById('searchType').value;
+      const keyword = document.getElementById('searchKeyword').value.toLowerCase();
+      
+      let results = [];
+      
+      const searchInArray = (arr, docType) => {
+        return arr.filter(item => {
+          const searchFields = [
+            item.regNumber, item.docNumber, item.memoNumber, item.orderNumber,
+            item.subject, item.fromOrg, item.toOrg
+          ].join(' ').toLowerCase();
+          return searchFields.includes(keyword);
+        }).map(item => ({ ...item, docType }));
+      };
+      
+      if (type === 'all' || type === 'receive') {
+        results = results.concat(searchInArray(allData.receive || [], 'หนังสือรับ'));
+      }
+      if (type === 'all' || type === 'send') {
+        results = results.concat(searchInArray(allData.send || [], 'หนังสือส่ง'));
+      }
+      if (type === 'all' || type === 'memo') {
+        results = results.concat(searchInArray(allData.memo || [], 'บันทึกข้อความ'));
+      }
+      if (type === 'all' || type === 'order') {
+        results = results.concat(searchInArray(allData.order || [], 'คำสั่ง'));
+      }
+      
+      const tbody = document.getElementById('table-search');
+      const emptyMsg = document.getElementById('search-empty');
+      
+      if (results.length === 0) {
+        tbody.innerHTML = '';
+        emptyMsg.classList.remove('hidden');
+      } else {
+        emptyMsg.classList.add('hidden');
+        tbody.innerHTML = results.map(row => {
+          const number = row.regNumber || row.memoNumber || row.orderNumber || '';
+          const date = formatThaiDate(row.receiveDate || row.sendDate || row.memoDate || row.orderDate) || '';
+          const fileLink = row.fileUrl ? 
+            `<a href="${row.fileUrl}" target="_blank" rel="noopener noreferrer" class="text-green-600 hover:text-green-800">📥 ดาวน์โหลด</a>` : 
+            '<span class="text-gray-400">-</span>';
+          
+          return `
+            <tr>
+              <td class="px-3 py-2 border-b"><span class="px-2 py-1 bg-green-100 text-green-800 rounded-full text-xs">${row.docType}</span></td>
+              <td class="px-3 py-2 border-b">${number}</td>
+              <td class="px-3 py-2 border-b">${date}</td>
+              <td class="px-3 py-2 border-b">${row.subject || ''}</td>
+              <td class="px-3 py-2 border-b">${row.action || ''}</td>
+              <td class="px-3 py-2 border-b">${fileLink}</td>
+            </tr>
+          `;
+        }).join('');
+      }
+    });
+
+    // Initialize
+    loadData();
+  </script>
+ <script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'9d0b55b053877328',t:'MTc3MTU2MjUxOS4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
